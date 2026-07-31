@@ -1,0 +1,24 @@
+[project]
+name = "agents-from-scratch"
+version = "0.1.0"
+description = "Building AI agents from first principles."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+    { name = "João Nunes" }
+]
+dependencies = [
+    "openai>=1.100.0",
+    "python-dotenv>=1.1.1",
+    "langchain>=0.3.27",
+    "langchain-openai>=0.3.30",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.4.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
