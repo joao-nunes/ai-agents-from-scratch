@@ -1,6 +1,6 @@
-from agents.agent import Agent
-from agents.conversation import Conversation
-from agents.messages import (
+from src.agents.agent import Agent
+from src.agents.conversation import Conversation
+from src.agents.messages import (
     UserMessage,
     AssistantMessage,
 )

@@ -6,8 +6,9 @@ class Role(Enum):
     SYSTEM = "system"
     USER = "user"
     ASSISTANT = "assistant"
+    TOOL = "tool"
 
-@dataclass
+@dataclass(frozen=True)
 class Message(ABC):
     content: str
 
@@ -16,22 +17,30 @@ class Message(ABC):
     def role(self) -> Role:
         ...
 
-@dataclass
+@dataclass(frozen=True)
 class SystemMessage(Message):
     @property
     def role(self) -> Role:
         return Role.SYSTEM
 
 
-@dataclass
+@dataclass(frozen=True)
 class UserMessage(Message):
     @property
     def role(self) -> Role:
         return Role.USER
 
 
-@dataclass
+@dataclass(frozen=True)
 class AssistantMessage(Message):
     @property
     def role(self) -> Role:
         return Role.ASSISTANT
+    
+@dataclass(frozen=True)
+class ToolMessage(Message):
+    tool_name: str
+
+    @property
+    def role(self) -> Role:
+        return Role.TOOL
