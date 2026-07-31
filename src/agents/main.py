@@ -9,8 +9,18 @@ def main():
     messages = [
         UserMessage(content="Hello!")
     ]
-    response = llm.chat(messages)
-    print(response.content)
+    max_iterations = 10
+    for _ in range(max_iterations):
+        action = llm.chat(
+            conversation.messages,
+            registry.tool_definitions(),
+        )
+
+        if isinstance(action, FinalAnswer):
+            ...
+
+        elif isinstance(action, ToolCall):
+            ...
 
 
 if __name__ == "__main__":

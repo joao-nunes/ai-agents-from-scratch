@@ -1,4 +1,5 @@
-from src.agents.tools.base import BaseTool
+from agents.tools import BaseTool
+from agents.tools import ToolDefinition
 
 
 class ToolRegistry:
@@ -30,6 +31,15 @@ class ToolRegistry:
     def has(self, name: str) -> bool:
         return name in self._tools
     
+    def tool_definitions(self) -> tuple[ToolDefinition, ...]:
+        return tuple(
+            ToolDefinition(
+                name=tool.name,
+                description=tool.description,
+            )
+            for tool in self._tools.values()
+        )
+        
     def __iter__(self):
         return iter(self._tools.values())
     

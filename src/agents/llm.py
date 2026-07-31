@@ -6,32 +6,43 @@ from langchain_core.messages import (
     AIMessage as LCAIMessage,
     SystemMessage as LCSystemMessage,
 )
-from agents.messages import UserMessage, AssistantMessage, SystemMessage
-
+from agents.messages import Message, UserMessage, AssistantMessage, SystemMessage
+from agents.actions.base import AgentAction
+from agents.tools import ToolDefinition
+from agents.actions.final_answer import FinalAnswer
 
 class BaseLLM(ABC):
+
     @abstractmethod
-    def chat(messages):
+    def chat(
+        self,
+        messages: tuple[Message, ...],
+        tools: tuple[ToolDefinition, ...],
+    ) -> AgentAction:
         ...
 
-class OpenAILLM():
-    def __init__(self, model="gpt-5-nano"):
-        self.llm = ChatOpenAI(
-            model=model,
-            temperature=0,
-        )
 
-    def chat(self, messages: list[BaseMessage]):
+class OpenAILLM(BaseLLM):
+    ...
+
+    def chat(
+        self,
+        messages: tuple[Message, ...],
+        tools: tuple[ToolDefinition, ...],
+    ) -> AgentAction:
 
         langchain_messages = [
-        self._convert_message(m)
-        for m in messages
-    ]
+            self._convert_message(message)
+            for message in messages
+        ]
+
         response = self.llm.invoke(langchain_messages)
-        
-        return SystemMessage(response.content)
+
+        return FinalAnswer(
+            AssistantMessage(content=response.content)
+        )
     
-    def _convert_message(self, message):
+    def _convert_message(self, message: Message,) -> BaseMessage:
         if isinstance(message, UserMessage):
             return LCHumanMessage(content=message.content)
 

@@ -1,109 +1,222 @@
-from src.agents.agent import Agent
-from src.agents.conversation import Conversation
-from src.agents.messages import (
+from agents.agent import Agent
+from agents.conversation import Conversation
+from agents.messages import (
     UserMessage,
     AssistantMessage,
+    ToolMessage
 )
 from agents.llm import BaseLLM
+from agents.tools import ToolRegistry, BaseTool
+from agents.actions.final_answer import FinalAnswer
+from agents.actions.tool_call import ToolCall
+
+import pytest
 
 
 class FakeLLM(BaseLLM):
-    def chat(self, messages):
-        return AssistantMessage("Hello, human!")
+    def __init__(self, actions):
+        self.actions = list(actions)
+        self.messages_received = None
+        self.tools_received = None
+
+    def chat(self, messages, tools):
+        self.messages_received = messages
+        self.tools_received = tools
+        return self.actions.pop(0)
     
 
-def test_agent_returns_assistant_message():
-    llm = FakeLLM()
-    agent = Agent(llm)
+class FakeTool(BaseTool):
+
+    @property
+    def name(self):
+        return "fake"
+
+    @property
+    def description(self):
+        return "Fake tool"
+
+    def invoke(self, query):
+        return f"Result: {query}"
+
+def test_run_adds_user_message():
     conversation = Conversation()
 
-    response = agent.step(
-        conversation,
-        UserMessage("Hello!")
-    )
+    llm = FakeLLM([
+        FinalAnswer(
+            AssistantMessage("Hello!")
+        )
+    ])
 
-    assert isinstance(response, AssistantMessage)
-    assert response.content == "Hello, human!"
+    registry = ToolRegistry()
 
+    agent = Agent(llm, registry)
 
-def test_agent_adds_user_message():
-    llm = FakeLLM()
-    agent = Agent(llm)
-    conversation = Conversation()
-
-    agent.step(
-        conversation,
-        UserMessage("Hello!")
-    )
+    agent.run(conversation, "Hi")
 
     assert len(conversation) == 2
     assert isinstance(conversation.messages[0], UserMessage)
-    assert conversation.messages[0].content == "Hello!"
+    assert conversation.messages[0].content == "Hi"
 
 
-def test_agent_adds_assistant_message():
-    llm = FakeLLM()
-    agent = Agent(llm)
+def test_run_returns_final_answer():
     conversation = Conversation()
 
-    agent.step(
+    answer = AssistantMessage("Hello!")
+
+    llm = FakeLLM([
+        FinalAnswer(answer)
+    ])
+
+    agent = Agent(
+        llm,
+        ToolRegistry(),
+    )
+
+    result = agent.run(
         conversation,
-        UserMessage("Hello!")
+        "Hi",
     )
 
-    assert isinstance(
-        conversation.messages[1],
-        AssistantMessage,
-    )
-
-    assert conversation.messages[1].content == "Hello, human!"
+    assert result == answer
+    assert conversation.messages[-1] == answer
 
 
-def test_agent_preserves_conversation_order():
-    llm = FakeLLM()
-    agent = Agent(llm)
+def test_step_passes_messages_and_tools_to_llm():
     conversation = Conversation()
 
-    agent.step(
-        conversation,
-        UserMessage("Hello!")
+    conversation.add_user_message("Hello")
+
+    registry = ToolRegistry()
+
+    llm = FakeLLM([
+        FinalAnswer(
+            AssistantMessage("Done")
+        )
+    ])
+
+    agent = Agent(
+        llm,
+        registry,
     )
 
-    assert [
-        type(message).__name__
-        for message in conversation
-    ] == [
-        "UserMessage",
-        "AssistantMessage",
+    agent._step(conversation)
+
+    assert llm.messages_received == conversation.messages
+    assert llm.tools_received == registry.tool_definitions()
+
+
+def test_tool_call_executes_tool():
+    conversation = Conversation()
+
+    tool = FakeTool()
+
+    registry = ToolRegistry(tool)
+
+    llm = FakeLLM([
+        ToolCall(
+            tool_name="fake",
+            tool_input="abc",
+        ),
+        FinalAnswer(
+            AssistantMessage("Finished")
+        ),
+    ])
+
+    agent = Agent(
+        llm,
+        registry,
+    )
+
+    result = agent.run(
+        conversation,
+        "Run tool",
+    )
+
+    assert result.content == "Finished"
+
+    tool_messages = [
+        m
+        for m in conversation.messages
+        if isinstance(m, ToolMessage)
     ]
 
+    assert len(tool_messages) == 1
+    assert tool_messages[0].content == "Result: abc"
 
-class SpyLLM(BaseLLM):
-    def __init__(self):
-        self.received_messages = None
 
-    def chat(self, messages):
-        self.received_messages = messages
-        return AssistantMessage("Hi!")
-    
-def test_agent_passes_conversation_to_llm():
-    llm = SpyLLM()
-    agent = Agent(llm)
+def test_multiple_tool_calls_before_final_answer():
     conversation = Conversation()
 
-    conversation.add_system_message(
-        "You are a helpful assistant."
+    registry = ToolRegistry(
+        FakeTool(),
     )
 
-    agent.step(
+    llm = FakeLLM([
+        ToolCall(
+            tool_name="fake",
+            tool_input="one",
+        ),
+        ToolCall(
+            tool_name="fake",
+            tool_input="two",
+        ),
+        FinalAnswer(
+            AssistantMessage("Done")
+        ),
+    ])
+
+    agent = Agent(
+        llm,
+        registry,
+    )
+
+    agent.run(
         conversation,
-        UserMessage("Hello!")
+        "Go",
     )
 
-    assert len(llm.received_messages) == 2
+    tool_messages = [
+        m
+        for m in conversation.messages
+        if isinstance(m, ToolMessage)
+    ]
 
-    assert llm.received_messages[0].content == (
-        "You are a helpful assistant."
+    assert len(tool_messages) == 2
+
+    assert tool_messages[0].content == "Result: one"
+    assert tool_messages[1].content == "Result: two"
+
+
+def test_run_raises_after_max_iterations():
+    conversation = Conversation()
+
+    registry = ToolRegistry(
+        FakeTool(),
     )
 
-    assert llm.received_messages[1].content == "Hello!"
+    llm = FakeLLM([
+        ToolCall(
+            tool_name="fake",
+            tool_input="a",
+        ),
+        ToolCall(
+            tool_name="fake",
+            tool_input="b",
+        ),
+        ToolCall(
+            tool_name="fake",
+            tool_input="c",
+        ),
+    ])
+
+    agent = Agent(
+        llm,
+        registry,
+    )
+
+    with pytest.raises(RuntimeError):
+        agent.run(
+            conversation,
+            "Loop",
+            max_iterations=3,
+        )
