@@ -6,4 +6,4 @@ from typing import Any
 @dataclass(frozen=True)
 class ToolCall(AgentAction):
     tool_name: str
-    arguments: dict[str, Any]
+    kwargs: dict[str, Any]

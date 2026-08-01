@@ -11,20 +11,25 @@ class ToolDefinition:
 
 
 class BaseTool(ABC):
+
     @property
     @abstractmethod
     def name(self) -> str:
-        """Unique name of the tool."""
         ...
 
     @property
     @abstractmethod
     def description(self) -> str:
-        """Description of what the tool does."""
         ...
 
+    @property
+    @abstractmethod
+    def definition(self) -> ToolDefinition:
+        ...
+
+    @abstractmethod
     def invoke(
         self,
+        kwargs: dict[str, Any],
     ) -> str:
-        """Execute the tool and return its result."""
         ...

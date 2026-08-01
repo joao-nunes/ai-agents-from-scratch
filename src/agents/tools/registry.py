@@ -1,15 +1,14 @@
-from agents.tools import BaseTool
-from agents.tools import ToolDefinition
+from agents.tools import BaseTool, ToolDefinition
 
 
 class ToolRegistry:
-    #makes the registry immutable after construction
+    """Registry of tools available to an agent."""
+
     def __init__(self, *tools: BaseTool):
         self._tools: dict[str, BaseTool] = {}
 
         for tool in tools:
             self.register(tool)
-
 
     def register(self, tool: BaseTool) -> None:
         if tool.name in self._tools:
@@ -18,7 +17,6 @@ class ToolRegistry:
             )
 
         self._tools[tool.name] = tool
-    
 
     def get(self, name: str) -> BaseTool:
         try:
@@ -27,21 +25,18 @@ class ToolRegistry:
             raise ValueError(
                 f"Unknown tool '{name}'."
             ) from e
-    
+
     def has(self, name: str) -> bool:
         return name in self._tools
-    
+
     def tool_definitions(self) -> tuple[ToolDefinition, ...]:
         return tuple(
-            ToolDefinition(
-                name=tool.name,
-                description=tool.description,
-            )
+            tool.definition
             for tool in self._tools.values()
         )
-        
+
     def __iter__(self):
         return iter(self._tools.values())
-    
-    def __len__(self):
+
+    def __len__(self) -> int:
         return len(self._tools)

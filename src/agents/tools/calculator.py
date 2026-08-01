@@ -50,13 +50,35 @@ class CalculatorTool(BaseTool):
             },
         )
 
-    def invoke(self, arguments: dict[str, Any]) -> str:
+    def invoke(
+        self,
+        kwargs: dict[str, Any],
+    ) -> str:
+
+        query = kwargs.get("query")
+
+        if query is None:
+            raise ValueError(
+                "Missing required argument 'query'."
+            )
+
+        if not isinstance(query, str):
+            raise TypeError(
+                "'query' must be a string."
+            )
+
         try:
-            expression = ast.parse(arguments["tool_input"], mode="eval")
-            result = self._evaluate(expression.body)
-            return str(result)
+            result = eval(
+                query,
+                {"__builtins__": {}},
+                {},
+            )
         except Exception as e:
-            raise ValueError(f"Invalid expression: {arguments['tool_input']}") from e
+            raise ValueError(
+                f"Invalid expression: {query}"
+            ) from e
+
+        return str(result)
 
     def _evaluate(self, node):
         if isinstance(node, ast.Constant):

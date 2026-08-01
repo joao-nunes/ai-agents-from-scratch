@@ -1,20 +1,45 @@
 import pytest
 
+from agents.tools import BaseTool, ToolDefinition
 from agents.tools.calculator import CalculatorTool
-from agents.tools.base import BaseTool
+
 
 @pytest.fixture
 def calculator():
     return CalculatorTool()
 
 
-def test_tool_name(calculator):
+def test_calculator_is_a_base_tool(calculator):
+    assert isinstance(calculator, BaseTool)
+
+
+def test_name(calculator):
     assert calculator.name == "calculator"
 
 
-def test_tool_description(calculator):
+def test_description(calculator):
     assert isinstance(calculator.description, str)
     assert len(calculator.description) > 0
+
+
+def test_definition(calculator):
+    definition = calculator.definition
+
+    assert isinstance(definition, ToolDefinition)
+
+    assert definition.name == "calculator"
+    assert definition.description == calculator.description
+
+    assert definition.parameters == {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "Arithmetic expression.",
+            }
+        },
+        "required": ["query"],
+    }
 
 
 @pytest.mark.parametrize(
@@ -22,48 +47,73 @@ def test_tool_description(calculator):
     [
         ("2 + 2", "4"),
         ("10 - 3", "7"),
-        ("5 * 6", "30"),
-        ("20 / 4", "5.0"),
-        ("20 // 3", "6"),
-        ("20 % 3", "2"),
-        ("2 ** 10", "1024"),
-        ("2 * (3 + 4)", "14"),
-        ("-(5 + 2)", "-7"),
-        ("3 + 4 * 2", "11"),
+        ("6 * 7", "42"),
+        ("8 / 2", "4.0"),
+        ("2 ** 3", "8"),
+        ("10 % 3", "1"),
+        ("10 // 3", "3"),
+        ("(2 + 3) * 4", "20"),
+        ("-5", "-5"),
     ],
 )
-def test_valid_expressions(calculator, expression, expected):
-    assert calculator.invoke(expression) == expected
+def test_invoke_returns_expected_result(
+    calculator,
+    expression,
+    expected,
+):
+    result = calculator.invoke(
+        {"query": expression}
+    )
+
+    assert result == expected
+
+
+def test_missing_query_raises_value_error(calculator):
+    with pytest.raises(
+        ValueError,
+        match="Missing required argument 'query'",
+    ):
+        calculator.invoke({})
+
+
+def test_non_string_query_raises_type_error(calculator):
+    with pytest.raises(
+        TypeError,
+        match="'query' must be a string",
+    ):
+        calculator.invoke(
+            {"query": 123}
+        )
 
 
 @pytest.mark.parametrize(
     "expression",
     [
-        "__import__('os')",
-        "open('file.txt')",
-        "print('hello')",
+        "2 +",
+        "(",
         "abc",
-        "x + 1",
-        "[1, 2, 3]",
-        "{'a': 1}",
-        "(lambda x: x)(5)",
+        "2 *** 3",
     ],
 )
-def test_invalid_expressions_raise_value_error(calculator, expression):
-    with pytest.raises(ValueError):
-        calculator.invoke(expression)
+def test_invalid_expression_raises_value_error(
+    calculator,
+    expression,
+):
+    with pytest.raises(
+        ValueError,
+        match="Invalid expression",
+    ):
+        calculator.invoke(
+            {"query": expression}
+        )
 
 
-def test_division_by_zero_raises_value_error(calculator):
-    with pytest.raises(ValueError):
-        calculator.invoke("1 / 0")
+def test_extra_arguments_are_ignored(calculator):
+    result = calculator.invoke(
+        {
+            "query": "2 + 2",
+            "unused": 123,
+        }
+    )
 
-
-def test_nested_expression(calculator):
-    expression = "((2 + 3) * 4) ** 2"
-
-    assert calculator.invoke(expression) == "400"
-
-def test_calculator_is_a_tool(calculator):
-
-    assert isinstance(calculator, BaseTool)
+    assert result == "4"

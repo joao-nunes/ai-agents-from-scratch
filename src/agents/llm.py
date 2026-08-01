@@ -103,17 +103,15 @@ class OpenAILLM(BaseLLM):
         tool_call: dict,
     ) -> ToolCall:
 
-        arguments = tool_call["args"]
+        kwargs = tool_call["kwargs"]
 
-        if len(arguments) != 1:
+        if len(kwargs) != 1:
             raise ValueError(
                 "Exactly one tool argument is currently supported."
             )
 
-        tool_input = next(iter(arguments.values()))
-
         return ToolCall(
-            tool_name=tool_call["name"],
-            tool_input=str(tool_input),
-        ) 
+        tool_name=tool_call["name"],
+        kwargs=tool_call["kwargs"],
+    )
     

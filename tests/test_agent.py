@@ -10,6 +10,7 @@ from agents.tools import ToolRegistry, BaseTool
 from agents.actions.final_answer import FinalAnswer
 from agents.actions.tool_call import ToolCall
 
+from agents.tools.base import ToolDefinition
 import pytest
 
 
@@ -28,15 +29,32 @@ class FakeLLM(BaseLLM):
 class FakeTool(BaseTool):
 
     @property
-    def name(self):
+    def name(self) -> str:
         return "fake"
 
     @property
-    def description(self):
+    def description(self) -> str:
         return "Fake tool"
 
-    def invoke(self, query):
-        return f"Result: {query}"
+    @property
+    def definition(self) -> ToolDefinition:
+        return ToolDefinition(
+            name=self.name,
+            description=self.description,
+            parameters={
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Fake input",
+                    }
+                },
+                "required": ["query"],
+            },
+        )
+
+    def invoke(self, kwargs: dict) -> str:
+        return f"Result: {kwargs['query']}"
 
 def test_run_adds_user_message():
     conversation = Conversation()
@@ -108,14 +126,12 @@ def test_step_passes_messages_and_tools_to_llm():
 def test_tool_call_executes_tool():
     conversation = Conversation()
 
-    tool = FakeTool()
-
-    registry = ToolRegistry(tool)
+    registry = ToolRegistry(FakeTool())
 
     llm = FakeLLM([
         ToolCall(
             tool_name="fake",
-            tool_input="abc",
+            kwargs={"query": "abc"},
         ),
         FinalAnswer(
             AssistantMessage("Finished")
@@ -154,11 +170,11 @@ def test_multiple_tool_calls_before_final_answer():
     llm = FakeLLM([
         ToolCall(
             tool_name="fake",
-            tool_input="one",
+            kwargs={"query": "one"},
         ),
         ToolCall(
             tool_name="fake",
-            tool_input="two",
+            kwargs={"query": "two"},
         ),
         FinalAnswer(
             AssistantMessage("Done")
@@ -182,7 +198,6 @@ def test_multiple_tool_calls_before_final_answer():
     ]
 
     assert len(tool_messages) == 2
-
     assert tool_messages[0].content == "Result: one"
     assert tool_messages[1].content == "Result: two"
 
@@ -197,15 +212,15 @@ def test_run_raises_after_max_iterations():
     llm = FakeLLM([
         ToolCall(
             tool_name="fake",
-            tool_input="a",
+            kwargs={"query": "a"},
         ),
         ToolCall(
             tool_name="fake",
-            tool_input="b",
+            kwargs={"query": "b"},
         ),
         ToolCall(
             tool_name="fake",
-            tool_input="c",
+            kwargs={"query": "c"},
         ),
     ])
 

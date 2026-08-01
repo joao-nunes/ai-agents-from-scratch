@@ -37,7 +37,7 @@ class Agent:
 
             elif isinstance(action, ToolCall):
                 tool = self.tool_registry.get(action.tool_name)
-                result = tool.invoke(action.tool_input)
+                result = tool.invoke(action.kwargs,)
 
                 conversation.add_message(
                     ToolMessage(
