@@ -1,7 +1,9 @@
 import ast
 import operator
 
-from agents.tools.base import BaseTool
+from .base import BaseTool
+from .base import ToolDefinition
+from typing import Any
 
 
 class CalculatorTool(BaseTool):
@@ -29,14 +31,32 @@ class CalculatorTool(BaseTool):
             "Evaluates arithmetic expressions. "
             "Supports +, -, *, /, //, %, ** and parentheses."
         )
+    
+    @property
+    def definition(self):
 
-    def invoke(self, tool_input: str) -> str:
+        return ToolDefinition(
+            name=self.name,
+            description=self.description,
+            parameters={
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Arithmetic expression."
+                    }
+                },
+                "required": ["query"],
+            },
+        )
+
+    def invoke(self, arguments: dict[str, Any]) -> str:
         try:
-            expression = ast.parse(tool_input, mode="eval")
+            expression = ast.parse(arguments["tool_input"], mode="eval")
             result = self._evaluate(expression.body)
             return str(result)
         except Exception as e:
-            raise ValueError(f"Invalid expression: {tool_input}") from e
+            raise ValueError(f"Invalid expression: {arguments['tool_input']}") from e
 
     def _evaluate(self, node):
         if isinstance(node, ast.Constant):

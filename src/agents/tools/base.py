@@ -1,11 +1,13 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
 class ToolDefinition:
     name: str
     description: str
+    parameters: dict[str, Any]
 
 
 class BaseTool(ABC):
@@ -21,7 +23,8 @@ class BaseTool(ABC):
         """Description of what the tool does."""
         ...
 
-    @abstractmethod
-    def invoke(self, query: str) -> str:
+    def invoke(
+        self,
+    ) -> str:
         """Execute the tool and return its result."""
         ...
