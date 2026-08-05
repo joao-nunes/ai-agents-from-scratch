@@ -7,8 +7,8 @@ from agents.messages import (
 )
 from agents.llm import BaseLLM
 from agents.tools import ToolRegistry, BaseTool
-from agents.actions.final_answer import FinalAnswer
-from agents.actions.tool_call import ToolCall
+from agents.messages.final_answer import FinalAnswer
+from agents.messages.tool_call import ToolCall
 
 from agents.tools.base import ToolDefinition
 import pytest

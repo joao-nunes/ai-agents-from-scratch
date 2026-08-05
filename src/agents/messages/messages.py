@@ -1,6 +1,8 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
 from enum import Enum
+
+from agents.messages.tool_call import ToolCall
 
 class Role(Enum):
     SYSTEM = "system"
@@ -33,13 +35,22 @@ class UserMessage(Message):
 
 @dataclass(frozen=True)
 class AssistantMessage(Message):
+    content: str = ""
+    tool_calls: tuple[ToolCall, ...] = field(default_factory=tuple)
+
     @property
     def role(self) -> Role:
         return Role.ASSISTANT
     
+    @property
+    def has_tool_calls(self) -> bool:
+        return bool(self.tool_calls)
+
+
 @dataclass(frozen=True)
 class ToolMessage(Message):
-    tool_name: str
+    tool_call_id: str
+    content: str
 
     @property
     def role(self) -> Role:

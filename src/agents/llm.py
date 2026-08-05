@@ -12,10 +12,10 @@ from agents.messages import (Message,
                              AssistantMessage, 
                              SystemMessage,
                              ToolMessage)
-from agents.actions.base import AgentAction
+from agents.messages.base import AgentAction
 from agents.tools import ToolDefinition
-from agents.actions.final_answer import FinalAnswer
-from agents.actions.tool_call import ToolCall
+from agents.messages.final_answer import FinalAnswer
+from agents.messages.tool_call import ToolCall
 
 
 class BaseLLM(ABC):
@@ -77,9 +77,9 @@ class OpenAILLM(BaseLLM):
         
         if isinstance(message, ToolMessage):
             return LCToolMessage(
-                content=message.content,
-                tool_call_id=message.tool_name,
-            )
+    content=message.content,
+    tool_call_id=message.tool_call_id,
+)
 
         raise TypeError(
             f"Unsupported message type: {type(message)}"
@@ -103,7 +103,7 @@ class OpenAILLM(BaseLLM):
         tool_call: dict,
     ) -> ToolCall:
 
-        kwargs = tool_call["kwargs"]
+        kwargs = tool_call["args"]
 
         if len(kwargs) != 1:
             raise ValueError(
@@ -111,7 +111,8 @@ class OpenAILLM(BaseLLM):
             )
 
         return ToolCall(
-        tool_name=tool_call["name"],
-        kwargs=tool_call["kwargs"],
-    )
+            tool_call_id=tool_call["id"],
+            tool_name=tool_call["name"],
+            kwargs=tool_call["args"],
+        )
     

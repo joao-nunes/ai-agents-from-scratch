@@ -6,9 +6,9 @@ from agents.messages import Message, AssistantMessage
 from agents.llm import BaseLLM
 from agents.conversation import Conversation
 from agents.messages import AssistantMessage, UserMessage
-from agents.actions.base import AgentAction
-from agents.actions.final_answer import FinalAnswer
-from agents.actions.tool_call import ToolCall
+from agents.messages.base import AgentAction
+from agents.messages.final_answer import FinalAnswer
+from agents.messages.tool_call import ToolCall
 from agents.tools import ToolRegistry
 from agents.messages import ToolMessage
 
@@ -41,7 +41,7 @@ class Agent:
 
                 conversation.add_message(
                     ToolMessage(
-                        tool_name=tool.name,
+                        tool_call_id=action.tool_call_id,
                         content=result,
                     )
                 )
