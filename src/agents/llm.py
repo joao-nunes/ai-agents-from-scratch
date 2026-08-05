@@ -7,7 +7,7 @@ from langchain_core.messages import (
     SystemMessage as LCSystemMessage,
     ToolMessage as LCToolMessage
 )
-from agents.messages import (Message, 
+from agents.messages.messages import (Message, 
                              UserMessage, 
                              AssistantMessage, 
                              SystemMessage,
@@ -18,11 +18,6 @@ from agents.messages.tool_call import ToolCall
 
 
 from abc import ABC, abstractmethod
-
-from agents.messages import (
-    AssistantMessage,
-    Message,
-)
 from agents.tools import ToolDefinition
 
 

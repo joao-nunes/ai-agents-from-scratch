@@ -2,82 +2,46 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from agents.messages import Message, ToolMessage
-from agents.messages import Role
+from agents.messages.messages import Role, ToolMessage
 
 
-def test_tool_message_is_a_message():
+def test_tool_message_role():
     message = ToolMessage(
-        content="4",
-        tool_name="calculator",
-    )
-
-    assert isinstance(message, Message)
-
-
-def test_tool_message_has_tool_role():
-    message = ToolMessage(
-        content="4",
-        tool_name="calculator",
+        tool_call_id="call_123",
+        content="42",
     )
 
     assert message.role == Role.TOOL
 
 
-def test_tool_message_stores_content():
+def test_tool_message_content():
     message = ToolMessage(
-        content="4",
-        tool_name="calculator",
+        tool_call_id="call_123",
+        content="Result",
     )
 
-    assert message.content == "4"
+    assert message.tool_call_id == "call_123"
+    assert message.content == "Result"
+    assert message.is_error is False
 
 
-def test_tool_message_stores_tool_name():
+def test_tool_message_error():
     message = ToolMessage(
-        content="4",
-        tool_name="calculator",
+        tool_call_id="call_123",
+        content="Division by zero.",
+        is_error=True,
     )
 
-    assert message.tool_name == "calculator"
+    assert message.tool_call_id == "call_123"
+    assert message.content == "Division by zero."
+    assert message.is_error is True
 
 
-def test_tool_message_is_immutable():
+def test_tool_message_is_frozen():
     message = ToolMessage(
-        content="4",
-        tool_name="calculator",
+        tool_call_id="call_123",
+        content="42",
     )
 
     with pytest.raises(FrozenInstanceError):
-        message.content = "5"
-
-    with pytest.raises(FrozenInstanceError):
-        message.tool_name = "search"
-
-
-def test_tool_messages_with_same_data_are_equal():
-    message1 = ToolMessage(
-        content="4",
-        tool_name="calculator",
-    )
-
-    message2 = ToolMessage(
-        content="4",
-        tool_name="calculator",
-    )
-
-    assert message1 == message2
-
-
-def test_tool_messages_with_different_data_are_not_equal():
-    message1 = ToolMessage(
-        content="4",
-        tool_name="calculator",
-    )
-
-    message2 = ToolMessage(
-        content="5",
-        tool_name="calculator",
-    )
-
-    assert message1 != message2
+        message.content = "43"

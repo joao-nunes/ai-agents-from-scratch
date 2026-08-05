@@ -1,43 +1,44 @@
+import pytest
+
 from agents.agent import Agent
 from agents.conversation import Conversation
-from agents.messages import (
-    UserMessage,
-    AssistantMessage,
-    ToolMessage
-)
 from agents.llm import BaseLLM
-from agents.tools import ToolRegistry, BaseTool
-from agents.messages.final_answer import FinalAnswer
-from agents.messages.tool_call import ToolCall
-
-from agents.tools.base import ToolDefinition
-import pytest
+from agents.messages.messages import (
+    AssistantMessage,
+    ToolCall,
+    ToolMessage,
+)
+from agents.tools import (
+    BaseTool,
+    ToolDefinition,
+    ToolRegistry,
+)
 
 
 class FakeLLM(BaseLLM):
-    def __init__(self, actions):
-        self.actions = list(actions)
+    def __init__(self, responses):
+        self._responses = list(responses)
         self.messages_received = None
         self.tools_received = None
 
     def chat(self, messages, tools):
         self.messages_received = messages
         self.tools_received = tools
-        return self.actions.pop(0)
-    
+        return self._responses.pop(0)
+
 
 class FakeTool(BaseTool):
 
     @property
-    def name(self) -> str:
+    def name(self):
         return "fake"
 
     @property
-    def description(self) -> str:
+    def description(self):
         return "Fake tool"
 
     @property
-    def definition(self) -> ToolDefinition:
+    def definition(self):
         return ToolDefinition(
             name=self.name,
             description=self.description,
@@ -53,36 +54,42 @@ class FakeTool(BaseTool):
             },
         )
 
-    def invoke(self, kwargs: dict) -> str:
+    def invoke(self, kwargs):
         return f"Result: {kwargs['query']}"
 
-def test_run_adds_user_message():
-    conversation = Conversation()
 
-    llm = FakeLLM([
-        FinalAnswer(
-            AssistantMessage("Hello!")
+class FailingTool(BaseTool):
+
+    @property
+    def name(self):
+        return "fail"
+
+    @property
+    def description(self):
+        return "Always fails"
+
+    @property
+    def definition(self):
+        return ToolDefinition(
+            name=self.name,
+            description=self.description,
+            parameters={
+                "type": "object",
+                "properties": {},
+                "required": [],
+            },
         )
-    ])
 
-    registry = ToolRegistry()
-
-    agent = Agent(llm, registry)
-
-    agent.run(conversation, "Hi")
-
-    assert len(conversation) == 2
-    assert isinstance(conversation.messages[0], UserMessage)
-    assert conversation.messages[0].content == "Hi"
+    def invoke(self, kwargs):
+        raise RuntimeError("Boom!")
 
 
-def test_run_returns_final_answer():
+def test_run_adds_user_and_assistant_messages():
+
     conversation = Conversation()
 
-    answer = AssistantMessage("Hello!")
-
     llm = FakeLLM([
-        FinalAnswer(answer)
+        AssistantMessage(content="Hello!")
     ])
 
     agent = Agent(
@@ -90,77 +97,19 @@ def test_run_returns_final_answer():
         ToolRegistry(),
     )
 
-    result = agent.run(
+    response = agent.run(
         conversation,
         "Hi",
     )
 
-    assert result == answer
-    assert conversation.messages[-1] == answer
+    assert response.content == "Hello!"
+    assert len(conversation) == 2
+    assert conversation.messages[0].content == "Hi"
+    assert conversation.messages[1].content == "Hello!"
 
 
-def test_step_passes_messages_and_tools_to_llm():
-    conversation = Conversation()
+def test_agent_passes_messages_and_tools_to_llm():
 
-    conversation.add_user_message("Hello")
-
-    registry = ToolRegistry()
-
-    llm = FakeLLM([
-        FinalAnswer(
-            AssistantMessage("Done")
-        )
-    ])
-
-    agent = Agent(
-        llm,
-        registry,
-    )
-
-    agent._step(conversation)
-
-    assert llm.messages_received == conversation.messages
-    assert llm.tools_received == registry.tool_definitions()
-
-
-def test_tool_call_executes_tool():
-    conversation = Conversation()
-
-    registry = ToolRegistry(FakeTool())
-
-    llm = FakeLLM([
-        ToolCall(
-            tool_name="fake",
-            kwargs={"query": "abc"},
-        ),
-        FinalAnswer(
-            AssistantMessage("Finished")
-        ),
-    ])
-
-    agent = Agent(
-        llm,
-        registry,
-    )
-
-    result = agent.run(
-        conversation,
-        "Run tool",
-    )
-
-    assert result.content == "Finished"
-
-    tool_messages = [
-        m
-        for m in conversation.messages
-        if isinstance(m, ToolMessage)
-    ]
-
-    assert len(tool_messages) == 1
-    assert tool_messages[0].content == "Result: abc"
-
-
-def test_multiple_tool_calls_before_final_answer():
     conversation = Conversation()
 
     registry = ToolRegistry(
@@ -168,17 +117,7 @@ def test_multiple_tool_calls_before_final_answer():
     )
 
     llm = FakeLLM([
-        ToolCall(
-            tool_name="fake",
-            kwargs={"query": "one"},
-        ),
-        ToolCall(
-            tool_name="fake",
-            kwargs={"query": "two"},
-        ),
-        FinalAnswer(
-            AssistantMessage("Done")
-        ),
+        AssistantMessage(content="Done")
     ])
 
     agent = Agent(
@@ -188,12 +127,100 @@ def test_multiple_tool_calls_before_final_answer():
 
     agent.run(
         conversation,
+        "Hello",
+    )
+
+    assert llm.messages_received == tuple(conversation.messages[:-1])
+    assert llm.tools_received == registry.tool_definitions()
+
+
+def test_single_tool_call():
+
+    conversation = Conversation()
+
+    llm = FakeLLM([
+        AssistantMessage(
+            tool_calls=(
+                ToolCall(
+                    id="1",
+                    name="fake",
+                    kwargs={
+                        "query": "abc",
+                    },
+                ),
+            ),
+        ),
+        AssistantMessage(
+            content="Finished",
+        ),
+    ])
+
+    registry = ToolRegistry(
+        FakeTool(),
+    )
+
+    agent = Agent(
+        llm,
+        registry,
+    )
+
+    response = agent.run(
+        conversation,
+        "Run",
+    )
+
+    assert response.content == "Finished"
+
+    tool_messages = [
+        m
+        for m in conversation
+        if isinstance(m, ToolMessage)
+    ]
+
+    assert len(tool_messages) == 1
+    assert tool_messages[0].content == "Result: abc"
+    assert not tool_messages[0].is_error
+
+
+def test_multiple_tool_calls():
+
+    conversation = Conversation()
+
+    llm = FakeLLM([
+        AssistantMessage(
+            tool_calls=(
+                ToolCall(
+                    id="1",
+                    name="fake",
+                    kwargs={"query": "one"},
+                ),
+                ToolCall(
+                    id="2",
+                    name="fake",
+                    kwargs={"query": "two"},
+                ),
+            ),
+        ),
+        AssistantMessage(
+            content="Done",
+        ),
+    ])
+
+    agent = Agent(
+        llm,
+        ToolRegistry(
+            FakeTool(),
+        ),
+    )
+
+    agent.run(
+        conversation,
         "Go",
     )
 
     tool_messages = [
         m
-        for m in conversation.messages
+        for m in conversation
         if isinstance(m, ToolMessage)
     ]
 
@@ -202,31 +229,126 @@ def test_multiple_tool_calls_before_final_answer():
     assert tool_messages[1].content == "Result: two"
 
 
-def test_run_raises_after_max_iterations():
+def test_tool_error_becomes_tool_message():
+
     conversation = Conversation()
 
-    registry = ToolRegistry(
-        FakeTool(),
-    )
-
     llm = FakeLLM([
-        ToolCall(
-            tool_name="fake",
-            kwargs={"query": "a"},
+        AssistantMessage(
+            tool_calls=(
+                ToolCall(
+                    id="1",
+                    name="fail",
+                    kwargs={},
+                ),
+            ),
         ),
-        ToolCall(
-            tool_name="fake",
-            kwargs={"query": "b"},
-        ),
-        ToolCall(
-            tool_name="fake",
-            kwargs={"query": "c"},
+        AssistantMessage(
+            content="Recovered",
         ),
     ])
 
     agent = Agent(
         llm,
-        registry,
+        ToolRegistry(
+            FailingTool(),
+        ),
+    )
+
+    response = agent.run(
+        conversation,
+        "Run",
+    )
+
+    assert response.content == "Recovered"
+
+    tool_message = next(
+        m
+        for m in conversation
+        if isinstance(m, ToolMessage)
+    )
+
+    assert tool_message.is_error
+    assert tool_message.content == "Boom!"
+
+
+def test_unknown_tool_becomes_error_message():
+
+    conversation = Conversation()
+
+    llm = FakeLLM([
+        AssistantMessage(
+            tool_calls=(
+                ToolCall(
+                    id="1",
+                    name="missing",
+                    kwargs={},
+                ),
+            ),
+        ),
+        AssistantMessage(
+            content="Recovered",
+        ),
+    ])
+
+    agent = Agent(
+        llm,
+        ToolRegistry(),
+    )
+
+    agent.run(
+        conversation,
+        "Run",
+    )
+
+    tool_message = next(
+        m
+        for m in conversation
+        if isinstance(m, ToolMessage)
+    )
+
+    assert tool_message.is_error
+
+
+def test_max_iterations():
+
+    conversation = Conversation()
+
+    llm = FakeLLM([
+        AssistantMessage(
+            tool_calls=(
+                ToolCall(
+                    id="1",
+                    name="fake",
+                    kwargs={"query": "a"},
+                ),
+            ),
+        ),
+        AssistantMessage(
+            tool_calls=(
+                ToolCall(
+                    id="2",
+                    name="fake",
+                    kwargs={"query": "b"},
+                ),
+            ),
+        ),
+        AssistantMessage(
+            tool_calls=(
+                ToolCall(
+                    id="3",
+                    name="fake",
+                    kwargs={"query": "c"},
+                ),
+            ),
+        ),
+    ])
+
+    agent = Agent(
+        llm,
+        ToolRegistry(
+            FakeTool(),
+        ),
     )
 
     with pytest.raises(RuntimeError):

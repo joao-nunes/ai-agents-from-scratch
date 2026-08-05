@@ -1,102 +1,132 @@
 from agents.conversation import Conversation
-from agents.messages import (
-    UserMessage,
+from agents.messages.messages import (
     AssistantMessage,
     SystemMessage,
+    ToolMessage,
+    UserMessage,
 )
 
 
-def test_new_conversation_is_empty():
+def test_empty_conversation():
     conversation = Conversation()
 
     assert len(conversation) == 0
-    assert conversation.messages == ()
-
-
-def test_add_user_message():
-    conversation = Conversation()
-
-    conversation.add_user_message("Hello!")
-
-    assert len(conversation) == 1
-    assert isinstance(conversation.messages[0], UserMessage)
-    assert conversation.messages[0].content == "Hello!"
-
-
-def test_add_assistant_message():
-    conversation = Conversation()
-
-    conversation.add_assistant_message("Hi!")
-
-    assert len(conversation) == 1
-    assert isinstance(conversation.messages[0], AssistantMessage)
-    assert conversation.messages[0].content == "Hi!"
+    assert list(conversation) == []
 
 
 def test_add_system_message():
     conversation = Conversation()
 
-    conversation.add_system_message("You are a helpful assistant.")
+    conversation.add_system_message(
+        "You are a helpful assistant."
+    )
 
     assert len(conversation) == 1
-    assert isinstance(conversation.messages[0], SystemMessage)
-    assert conversation.messages[0].content == "You are a helpful assistant."
+
+    message = conversation.messages[0]
+
+    assert isinstance(message, SystemMessage)
+    assert message.content == "You are a helpful assistant."
 
 
-def test_messages_are_added_in_order():
+def test_add_user_message():
+    conversation = Conversation()
+
+    conversation.add_user_message(
+        "Hello!"
+    )
+
+    assert len(conversation) == 1
+
+    message = conversation.messages[0]
+
+    assert isinstance(message, UserMessage)
+    assert message.content == "Hello!"
+
+
+def test_add_message():
+    conversation = Conversation()
+
+    assistant = AssistantMessage(
+        content="Hi!"
+    )
+
+    conversation.add_message(
+        assistant
+    )
+
+    assert len(conversation) == 1
+    assert conversation.messages[0] is assistant
+
+
+def test_add_tool_message():
+    conversation = Conversation()
+
+    tool_message = ToolMessage(
+        tool_call_id="call_123",
+        content="42",
+    )
+
+    conversation.add_message(
+        tool_message
+    )
+
+    assert len(conversation) == 1
+
+    message = conversation.messages[0]
+
+    assert isinstance(message, ToolMessage)
+    assert message.tool_call_id == "call_123"
+    assert message.content == "42"
+    assert message.is_error is False
+
+
+def test_clear():
     conversation = Conversation()
 
     conversation.add_system_message("System")
-    conversation.add_user_message("Hello")
-    conversation.add_assistant_message("Hi!")
+    conversation.add_user_message("User")
+    conversation.add_message(
+        AssistantMessage(content="Assistant")
+    )
 
     assert len(conversation) == 3
-
-    assert isinstance(conversation.messages[0], SystemMessage)
-    assert isinstance(conversation.messages[1], UserMessage)
-    assert isinstance(conversation.messages[2], AssistantMessage)
-
-
-def test_clear_removes_all_messages():
-    conversation = Conversation()
-
-    conversation.add_user_message("Hello")
-    conversation.add_assistant_message("Hi!")
 
     conversation.clear()
 
     assert len(conversation) == 0
-    assert conversation.messages == ()
+    assert list(conversation) == []
 
 
-def test_can_iterate_over_conversation():
+def test_iteration_preserves_order():
     conversation = Conversation()
 
-    conversation.add_user_message("One")
-    conversation.add_assistant_message("Two")
+    conversation.add_system_message("System")
+    conversation.add_user_message("User")
+
+    assistant = AssistantMessage(
+        content="Assistant"
+    )
+
+    conversation.add_message(
+        assistant
+    )
 
     messages = list(conversation)
 
-    assert len(messages) == 2
-    assert messages[0].content == "One"
-    assert messages[1].content == "Two"
+    assert len(messages) == 3
+
+    assert isinstance(messages[0], SystemMessage)
+    assert isinstance(messages[1], UserMessage)
+    assert isinstance(messages[2], AssistantMessage)
 
 
-def test_add_message_accepts_existing_message():
+def test_messages_property_returns_messages():
     conversation = Conversation()
 
-    message = UserMessage("Hello")
+    conversation.add_user_message("Hello")
 
-    conversation.add_message(message)
+    messages = conversation.messages
 
-    assert len(conversation) == 1
-    assert conversation.messages[0] is message
-
-def test_constructor_copies_messages():
-    messages = [UserMessage("Hello")]
-
-    conversation = Conversation(messages)
-
-    messages.append(UserMessage("Oops"))
-
-    assert len(conversation) == 1
+    assert len(messages) == 1
+    assert isinstance(messages[0], UserMessage)

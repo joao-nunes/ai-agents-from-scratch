@@ -51,6 +51,7 @@ class AssistantMessage(Message):
 class ToolMessage(Message):
     tool_call_id: str
     content: str
+    is_error: bool = False
 
     @property
     def role(self) -> Role:
